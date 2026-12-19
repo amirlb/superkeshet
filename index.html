@@ -80,6 +80,12 @@ const BODY=[
 "...hDDDDDD..",
 "...dDDDDDDd.",
 ];
+const KNEEL=[...HEAD,
+"..hHHHDDD...",
+".hHHHDDDD...",
+".hHHDDDDDS..",
+"..dDDDDDSS..",
+"..KKKK..KK.."]
 const WALK_A=[...HEAD,...BODY,
 "....SS..SS..",
 "....SS..SS..",
@@ -435,25 +441,43 @@ function balloon(a,b){
 function girl(elevation){
  let fly=x>=dock&&x<=landing
  const climb=climbing()
- let pose=climb?CLIMB:air>2||t<cheer?CHEER:x>446&&x<500?SIT:walking&&Math.floor(t*8)%2?WALK_B:WALK_A
+ const stroking=t-strokeAt<2.55
+ let pose=stroking?KNEEL:climb?CLIMB:air>2||t<cheer?CHEER:x>446&&x<500?SIT:walking&&Math.floor(t*8)%2?WALK_B:WALK_A
  // Round the final on-screen offset once, keeping rider and basket together.
  const flightY=-elevation-round(lift(x)*.06+air)
  const b=fly?flightY:-round(height(x)+air)
 
- local(x,b-(!fly&&(walking||playing>=0)?round(2*Math.abs(sin(t*9))):0),2,()=>{
+ local(x,b-(!stroking&&!fly&&(walking||playing>=0)?round(2*Math.abs(sin(t*9))):0),2,()=>{
  for(let j=0;j<pose.length;j++)for(let i=0;i<pose[j].length;i++)if(pose[j][i]!=='.'){
  let u=i-pose[0].length/2,z=j-pose.length
  R(u-1,z,3,1,ink);R(u,z-1,1,3,ink)
  }
  spr(pose,0,0)
- if(!climb&&pose!==SIT){R(-1,-5,4,1,'#ff93b5');R(1,-10,1,1,'#ff786c')}
+ if(!stroking&&!climb&&pose!==SIT){R(-1,-5,4,1,'#ff93b5');R(1,-10,1,1,'#ff786c')}
  },climb?(Math.floor((distance-ladder)/6)%2?1:-1):dir)
+ if(stroking){
+   // Bend the elbow and move the palm gently between the ears.
+   const u=(t-strokeAt)/2.55
+   const reach=Math.min(1,u*7,(1-u)*7)
+   const palm=round(9+reach*(11+3*sin(u*6*Math.PI)))
+   const top=round(-12-reach*9)
+   local(x,b,1,()=>{
+     for(const outline of [1,0]){
+       const c=outline?ink:PAL.S
+       for(let i=0;i<=palm-6;i++){
+         const k=i/(palm-6)
+         R(6+i,-9+(top+9)*k+sin(k*Math.PI)*3-outline,2,3+2*outline,c)
+       }
+       R(palm-2-outline,top-1-outline,6+2*outline,4+2*outline,c)
+     }
+   },dir)
+ }
  const basket=clamp(x,dock,landing)
  if(basket>=cam-32&&basket<=cam+W+32){
    const boarding=clamp(Math.min(x-dock,landing-x)/10,0,1)
    balloon(basket,fly?flightY+round(air*(1-boarding)):0)
  }
- if(t<cheer)local(x+19,b-39,2,()=>spr(HEART,0,0))
+ if(!stroking&&t<cheer)local(x+19,b-39,2,()=>spr(HEART,0,0))
 }
 function note(a,i){
  let b=-height(a)-24+sin(t*3+i)*3
@@ -473,7 +497,7 @@ function note(a,i){
  sparkle(-16,-7,2+round(sin(t*5)));sparkle(16,9,2);sparkle(8,-21,2,'#fff898')
  })
 }
-// The kitten waits beside its ball of yarn, then follows Keshet.
+// The kitten washes its face while waiting and joins Keshet on the path.
 const kitty=[
  '.o.......o.',
  '.of.....fo.',
@@ -491,21 +515,40 @@ const kitty=[
 ]
 Object.assign(PAL,{f:'#ff9e40'})
 const meet=662
-let friend=false,catX=meet,catJoy=-5,catJump=-5,metAt=-5
-function pet(){
+let friend=false,catX=meet,catJoy=-5,catJump=-5
+let still=0,strokeAt=-5,approach=0
+const curled=[...kitty.slice(0,9),...kitty.slice(11)]
+function greet(hop=true){
  if(t-catJoy<.4)return
- catJoy=t;catJump=t
+ catJoy=t;if(hop)catJump=t
  tone(5,0,.13,.07);tone(8,.1,.22,.08)
 }
-function kitten(a,b,facing,happy,running){
+function kitten(a,b,facing,happy,running,washing=false,sitting=false){
  local(a,b,2,()=>{
    for(const outline of [1,0])for(let i=0;i<8;i++){
      const u=-3-Math.min(i,4)+round(i*.13*sin(t*6)),z=-2-i
      R(u-outline,z-outline,2+2*outline,1+2*outline,outline?ink:i>5?white:'#ff9e40')
    }
-   spr(kitty,0,0)
-   if(happy||t%4<.15){
-     for(const u of [-3,3]){R(u-1,-8,3,1,ink);R(u,-9,1,1,ink)}
+   const wash=t%4
+   const grooming=washing&&wash<2.75
+   spr(sitting?curled:kitty,0,0)
+   if(happy||grooming||t%4<.15){
+     const eyes=sitting?-6:-8
+     for(const u of [-3,3]){R(u-1,eyes,3,1,ink);R(u,eyes-1,1,1,ink)}
+   }
+   if(grooming){
+     const lick=wash<1.45
+     const wipe=lick?0:Math.max(0,sin((wash-1.45)*Math.PI*3))
+     const px=lick?1:3,py=-4-round(5*wipe)
+     for(let j=-2;j>py;j--){
+       const u=round(px+(4-px)*(j-py)/(-2-py))
+       R(u-1,j,3,1,PAL.o);R(u,j,2,1,PAL.f)
+     }
+     R(px-1,py-1,3,3,PAL.o)
+     R(px-1,py,3,1,white);R(px,py-1,1,2,white)
+     if(lick&&sin(wash*13)>0){
+       R(-1,-6,2,2,'#f04e7e');R(0,-5,1,1,'#ff9abb')
+     }
    }
    if(running)R(Math.floor(t*8)%2?-3:1,-1,3,1,white)
  },facing)
@@ -525,17 +568,16 @@ function drawFriend(){
    for(const u of [-9,0,9])circ(catX+u,b+5,u?5:7,white)
    R(catX-11,b+9,23,2,'#a5dcff')
  }
- if(!friend||t-metAt<1.25){
-   const progress=friend?(t-metAt)/1.25:0
-   const ball=meet-20+4*sin(t*3)-progress*84
-   local(0,-Math.abs(sin(progress*Math.PI*3))*16*(1-progress),1,()=>{
-   circ(ball,-6,6,'#a33476');circ(ball,-6,5,'#ff69a2')
-   for(let i=-3;i<=3;i++)R(ball+i,-6+i,2,2,'#ffbfd7')
-   })
-   if(!friend)sparkle(catX+13,b-26,2,white)
+ const snuggling=t-strokeAt<2.55
+ const running=friend&&walking
+ if(!friend)sparkle(catX+13,b-26,2,white)
+ kitten(catX,b,catX>x?-1:1,happy||snuggling,running,
+   !running&&!happy&&!snuggling&&(!friend||still>3),snuggling)
+ if(happy||snuggling){
+   const age=(t-catJoy)%1.3
+   local(catX+(catX>x?6:-6),b-29-age*12,2,()=>spr(HEART,0,0))
  }
- kitten(catX,b,catX>x?-1:1,happy,friend&&walking)
- if(happy)local(catX,b-29-(t-catJoy)*10,2,()=>spr(HEART,0,0))
+
 }
 const bridge=1610, span=256
 function rainbowHeight(a){
@@ -574,12 +616,27 @@ function rainbowBridge(){
  })
 }
 function companions(dt,old){
- if(!friend&&x>=meet-36){
-   friend=true;metAt=t;pet();cheer=t+1
-   burst(meet-18,-15,12)
+ const riding=x>=dock&&x<=landing
+ const resting=!walking&&!air&&v<=0&&!riding&&!climbing()&&
+   (x<ladder-20||x>520)&&(x<bridge-20||x>bridge+span+20)
+ still=resting?still+dt:0
+ if(!resting){
+   approach=0;strokeAt=-5
  }
- if(friend){
-   const riding=x>=dock&&x<=landing
+ // When Keshet pauses, approach from the kitten's current side.
+ if(still>.32&&!approach&&Math.abs(catX-x)<60&&t-catJump>.83){
+   approach=catX>x?1:-1
+   friend=true
+ }
+ if(approach){
+   const target=x+approach*21
+   catX+=clamp(target-catX,-dt*34,dt*34)
+   if(Math.abs(catX-target)<.1&&strokeAt<0){
+     dir=approach;strokeAt=t;greet(false)
+   }
+ }else if(!resting&&(friend||x>=meet-18)){
+   if(!friend){friend=true;greet();cheer=t+.85}
+   if(catX>x&&walking&&t-catJump>.83)catJump=t
    const target=Math.max(16,x-(riding?47:31))
    catX+=clamp(target-catX,-dt*76,dt*76)
  }
@@ -779,7 +836,7 @@ function openBook(){
 function restart(){
  release();stars.forEach(s=>s.got=false)
  distance=x=78;air=v=cheer=0;dir=1;finished=friend=false;catX=meet
- catJoy=catJump=metAt=-5;particles=[];fireworks=[];showId=0
+ catJoy=catJump=strokeAt=-5;still=approach=0;particles=[];fireworks=[];showId=0
  fish.forEach(f=>f.at=-2);pads.forEach(p=>p.lit=-2)
  $('celebration').hidden=true;document.querySelector('aside').hidden=false
  stop();book.close()
@@ -818,9 +875,10 @@ for(let id of ['left','right','up']){
 cv.onpointerdown=e=>{
  if(finished){fire(e.clientX/cv.clientWidth,e.clientY/cv.clientHeight);return}
  let a=e.clientX*W/cv.clientWidth+cam,b=e.clientY*H/cv.clientHeight-Y-round(lift(x)*.94)
- if((!friend&&Math.abs(a-meet+20)<15&&Math.abs(b+6)<13)||(Math.abs(a-catX)<22&&Math.abs(b-kittyY()+13)<21)){
-   pet()
-   if(!friend)goal=route(meet-28)
+ if(Math.abs(a-catX)<20&&Math.abs(b-kittyY()+13)<21){
+   if(!friend)goal=route(Math.max(x,meet-38))
+   else if(approach&&strokeAt>=0){strokeAt=t;greet(false)}
+   else if(!approach)greet()
    return
  }
  if(a>=bank&&a<riverEnd&&b>-8){
