@@ -270,9 +270,12 @@ function sky(){
  circ(x,Y+8,24+i%4*3,'#42bf73');circ(x-4,Y+6,21+i%4*3,'#9be958')
  }
 }
+const trees=[13,313,587,754,980,1580,1785,2100,2350]
 function park(){
- for(let a of [13,313,587,754,980,1580,1785,2100,2350])tree(a,-3,a%2)
- for(let i=Math.floor(cam/16);i<(cam+W)/16;i++){
+ // Include objects whose foliage reaches the screen before their centers do.
+ const left=cam-48, right=cam+W+48
+ for(const a of trees)if(a>=left&&a<=right)tree(a,-3,a%2)
+ for(let i=Math.max(0,Math.floor(left/16));i<=right/16;i++){
  const x=i*16
  if(i%17<10){
  R(x,-15,16,4,'#d68d76');R(x,-15,16,2,'#fff3cd')
@@ -287,7 +290,7 @@ function park(){
  R(x,j,15,11,'#dc8058');R(x,j,15,2,'#efa366');R(x+3,j+3,4,2,'#f59c60');R(x+10,j+7,3,2,'#c76c4f')
  }
  R(cam,0,W,12,'#20955c');R(cam,0,W,8,'#62d638');R(cam,0,W,3,'#ccf951')
- for(let i=Math.floor(cam/10);i<=(cam+W)/10;i++){
+ for(let i=Math.max(0,Math.floor(left/10));i<=right/10;i++){
  let x=i*10
  R(x,8,6,6,'#20955c');R(x+1,6,4,5,'#62d638');R(x+4,4,3,2,'#a4ee35')
  if(i%7<3)flower(x,-1,i)
