@@ -245,7 +245,7 @@ function sky(){
  }
  for(let i=0;i<12;i++){
  let x=round(W*.8)+i*385-round(cam*.46)
- if(x>W+100||x< -100)continue
+ if(x>W+100||x< -100||cam>1580&&x>W*.25)continue
  palace(x,Y-40)
  circ(x,Y+47,89,'#35b893');circ(x-8,Y+49,89,'#82df75')
  }
@@ -297,7 +297,7 @@ const songs=[
  ['🔔','אחינו יעקב','12311231345-345-565431--565431--151-151-',.18],
  ['🎈','שמחה','334554321123322-334554321123211-',.235],
  ['🌙','אור הירח','1112321-322-1---1112321-322-1---',.245],
- ['🎂','יום הולדת','5-56-5-8-7---5-56-5-9-8---',.22]
+ ['🎂','יום הולדת','1-12-1-4-3---1-12-1-5-4---1-18-6-4-3-2---t-t6-4-5-4---',.22]
 ]
 let audio,master,track,muted=false,playing=-1,until=0
 function unlock(){
@@ -308,10 +308,10 @@ function unlock(){
  }
  if(audio.state!=='running')audio.resume()
 }
-function tone(n,delay=0,len=.2,volume=.11,out=master){
+function tone(n,delay=0,len=.2,volume=.11,out=master,ratio=1){
  if(!audio)return
  let o=audio.createOscillator(),a=audio.createGain(),start=audio.currentTime+delay
- o.frequency.value=329.63*2**([0,2,4,5,7,9,11,12,14][n-1]/12)
+ o.frequency.value=ratio*329.63*2**([0,2,4,5,7,9,11,12,14,10][n-1]/12)
  o.type='triangle';o.connect(a);a.connect(out)
  a.gain.setValueAtTime(0,start);a.gain.linearRampToValueAtTime(volume,start+.018)
  a.gain.exponentialRampToValueAtTime(.0001,start+len+.24)
@@ -328,13 +328,26 @@ function play(i){
  playing=i;until=audio.currentTime+line.length*beat
  for(let k=0;k<line.length;k++){
  if(line[k]==='-')continue
- let n=+line[k],j=k+1
+ let n=line[k]==='t'?10:+line[k],j=k+1
  while(line[j]==='-')j++
  tone(n,k*beat,(j-k)*beat,.18,track)
- if(n<8)tone(n+7,k*beat,.14,.028,track)
+ if(k%4===0)tone(n,k*beat,.7,.048,track,.5)
  }
 }
 const places=[147,486,840,1170,1510,1935],end=1970
+const stars=[]
+for(const start of [188,326,552,713,897,1080,1230,1390,1590,1740,1845]){
+ for(let j=0;j<3;j++)stars.push({a:start+j*26,h:j===1?47:32,got:false})
+}
+function drawStars(){
+ for(const star of stars){
+ const {a,h,got}=star
+ if(got||a<cam-10||a>cam+W+10)continue
+ const b=-height(a)-h+2*sin(t*4+a)
+ local(a,b,2,()=>spr(STAR,0,3))
+ if(sin(t*5+a)>.45)sparkle(a+7,b-7)
+ }
+}
 let found=new Set()
 try{found=new Set(JSON.parse(localStorage.superKeshet||'[]'))}catch{}
 function counter(){$('count').textContent=found.size+' / 6'}
@@ -357,20 +370,20 @@ function burst(a,b,n){
  for(let i=0;i<n;i++)particles.push({x:a,y:b,vx:Math.random()*96-48,vy:-25-Math.random()*72,life:1+Math.random()*.6,c:colors[i%6]})
 }
 function jump(){
- if(air>0)return
+ if(air>0||v>0)return
  v=x>1030&&x<1490?68:147;tone(3);tone(6,.075)
  burst(x,-height(x),6)
 }
 function balloon(a,b){
  local(a,b,1,()=>{
- for(let d of [-1,1])R(d*12,-39,2,26,ink)
+ for(let d of [-1,1])R(d*12,-47,2,34,ink)
  for(let j=-30;j<=36;j++){
  let r=j<1?round(Math.sqrt(900-j*j)):round(30-j*j/72)
  for(let [w,c] of [[1,ink],[.94,'#ed356e'],[.76,'#ffb931'],[.49,'#fff4c3'],[.24,'#fe5183']]){
- let q=round(w*r);R(-q,j-73,q*2+1,1,c)
+ let q=round(w*r);R(-q,j-81,q*2+1,1,c)
  }
  }
- R(-12,-39,25,5,ink);R(-10,-38,21,3,'#ffc748')
+ R(-12,-47,25,5,ink);R(-10,-46,21,3,'#ffc748')
  R(-15,-17,31,18,ink);R(-13,-15,27,14,'#db7641')
  for(let i=-12;i<=12;i+=6)R(i,-13,3,11,'#ffae52')
  R(-16,-17,33,4,'#ffcf69');spr(HEART,0,-5)
@@ -410,21 +423,27 @@ function note(a,i){
 }
 function step(dt){
  t+=dt
- if(playing>=0&&audio.currentTime>until)playing=-1
+ if(playing>=0&&audio.currentTime>until)stop()
  let move=[...keys.values()].at(-1)||0
+ let old=x
  if(goal!=null){
- if(Math.abs(goal-x)<2)goal=null
+ if(Math.abs(goal-x)<2){x=goal;goal=null}
  else move=Math.sign(goal-x)
  }
  walking=!!move
  if(move)dir=move
- let old=x
  x=clamp(x+move*dt*39,34,end)
  if(x===old)walking=false
  if(air>0||v>0){
  v-=358*dt;air=Math.max(0,air+v*dt)
  if(!air)burst(x,-height(x),5)
  }
+ for(const star of stars){
+ if(!star.got&&Math.abs(x-star.a)<11&&(air>star.h-32||lift(x)>0)){
+ star.got=true;burst(star.a,-height(star.a)-star.h,8)
+ if(playing<0)tone(1+star.a%8,0,.18,.06)
+ }
+}
  places.forEach((a,i)=>{if(Math.abs(x-a)<=14&&Math.abs(old-a)>14)collect(i)})
  if(x===end&&!finished){finished=true;burst(x,-56,100);cheer=t+2.5}
  if(x<end-60)finished=false
@@ -434,7 +453,7 @@ function step(dt){
 }
 function draw(){
  cam=round(Math.max(0,x-W*.32))
- let elevation=round(lift(x)*.84)
+ let elevation=round(lift(x)*.94)
  g.save();g.translate(0,elevation)
  sky()
  g.translate(-cam,Y)
@@ -452,6 +471,7 @@ function draw(){
  if(a<cam-25||a>cam+W+25)continue
  if(Math.abs(a-x)>14)note(a,i)
  }
+ drawStars()
  girl()
  for(let p of particles)R(p.x,p.y,3,3,p.c)
  g.restore()
@@ -467,15 +487,15 @@ function openBook(win=false){
  $('grid').replaceChildren()
  songs.forEach(([icon,name],i)=>{
  const b=document.createElement('button')
- b.innerHTML='<b>'+icon+'</b>'+name
+ b.innerHTML='<b>'+icon+'</b>'+name+(found.has(i)?' ✓':'')
  b.style.background=colors[i]+'66'
  b.onclick=()=>{if(muted)$('sound').click();play(i)}
  $('grid').append(b)
  })
  book.showModal()
 }
-function restart(){release();x=78;air=v=cheer=0;dir=1;finished=false;stop();book.close()}
-book.onclose=()=>{if(finished){x=78;finished=false;dir=1}}
+function restart(){release();stars.forEach(s=>s.got=false);x=78;air=v=cheer=0;dir=1;finished=false;stop();book.close()}
+book.onclose=()=>{if(finished){stars.forEach(s=>s.got=false);x=78;finished=false;dir=1;air=v=0}}
 $('again').onclick=restart
 $('album').onclick=()=>openBook()
 $('closeBook').onclick=()=>book.close()
@@ -492,15 +512,23 @@ document.addEventListener('pointerdown',unlock,true)
 document.oncontextmenu=e=>e.preventDefault()
 for(let id of ['left','right','up']){
  const b=$(id)
+ let startX
  b.onpointerdown=e=>{
+ startX=x
  b.setPointerCapture(e.pointerId);b.classList.add('held')
  if(id==='up')jump()
  else{goal=null;keys.set(e.pointerId,id==='left'?-1:1)}
  }
- b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{keys.delete(e.pointerId);b.classList.remove('held')}
+ b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
+ const direction=keys.get(e.pointerId)
+ keys.delete(e.pointerId);b.classList.remove('held')
+ if(direction&&e.type==='pointerup'&&!keys.size&&Math.abs(startX-x)<9)goal=clamp(startX+direction*16,34,end)
+ }
 }
 cv.onpointerdown=e=>{
- let a=e.clientX*W/cv.clientWidth+cam,b=e.clientY*H/cv.clientHeight-Y-round(lift(x)*.84)
+ let a=e.clientX*W/cv.clientWidth+cam,b=e.clientY*H/cv.clientHeight-Y-round(lift(x)*.94)
+ const star=stars.find(s=>!s.got&&Math.abs(a-s.a)<14&&Math.abs(b+height(s.a)+s.h)<16)
+ if(star){star.got=true;burst(star.a,b,16);tone(1+star.a%8);return}
  if(Math.abs(x-a)<21){jump();return}
  if(Math.abs(a-812)<28&&Math.abs(b+22)<32){burst(795,-35,20);tone(1);tone(5,.13)}
  let target=places.find(p=>Math.abs(a-p)<24)
