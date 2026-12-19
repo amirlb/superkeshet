@@ -438,6 +438,14 @@ function balloon(a,b){
  R(-16,-17,33,4,'#ffcf69');spr(HEART,0,-5)
  })
 }
+// Each column of the arm is one sprite pixel wide, as in the walk cycle.
+const armFrames=[
+ [5,5,6,6],
+ [5,5,6,7,8,8],
+ [5,5,5,6,7,9,10,10],
+ [5,5,5,6,7,8,10,11,11]
+]
+const strokeFrames=[0,1,2,3,3,2,2,3,3,2,2,3,3,2,1,0]
 function girl(elevation){
  let fly=x>=dock&&x<=landing
  const climb=climbing()
@@ -454,24 +462,13 @@ function girl(elevation){
  }
  spr(pose,0,0)
  if(!stroking&&!climb&&pose!==SIT){R(-1,-5,4,1,'#ff93b5');R(1,-10,1,1,'#ff786c')}
- },climb?(Math.floor((distance-ladder)/6)%2?1:-1):dir)
  if(stroking){
-   // Bend the elbow and move the palm gently between the ears.
-   const u=(t-strokeAt)/2.55
-   const reach=Math.min(1,u*7,(1-u)*7)
-   const palm=round(9+reach*(11+3*sin(u*6*Math.PI)))
-   const top=round(-12-reach*9)
-   local(x,b,1,()=>{
-     for(const outline of [1,0]){
-       const c=outline?ink:PAL.S
-       for(let i=0;i<=palm-6;i++){
-         const k=i/(palm-6)
-         R(6+i,-9+(top+9)*k+sin(k*Math.PI)*3-outline,2,3+2*outline,c)
-       }
-       R(palm-2-outline,top-1-outline,6+2*outline,4+2*outline,c)
-     }
-   },dir)
+   const frame=strokeFrames[Math.floor((t-strokeAt)*strokeFrames.length/2.55)]
+   const arm=armFrames[frame]
+   arm.forEach((h,i)=>{R(3+i,-h-1,1,4,ink);R(2+i,-h,3,2,ink)})
+   arm.forEach((h,i)=>R(3+i,-h,1,2,PAL.S))
  }
+ },climb?(Math.floor((distance-ladder)/6)%2?1:-1):dir)
  const basket=clamp(x,dock,landing)
  if(basket>=cam-32&&basket<=cam+W+32){
    const boarding=clamp(Math.min(x-dock,landing-x)/10,0,1)
@@ -529,25 +526,25 @@ function kitten(a,b,facing,happy,running,washing=false,sitting=false){
      const u=-3-Math.min(i,4)+round(i*.13*sin(t*6)),z=-2-i
      R(u-outline,z-outline,2+2*outline,1+2*outline,outline?ink:i>5?white:'#ff9e40')
    }
-   const wash=t%4
-   const grooming=washing&&wash<2.75
+   const wash=Math.floor(t*6)%24
+   const grooming=washing&&wash<18
    spr(sitting?curled:kitty,0,0)
    if(happy||grooming||t%4<.15){
      const eyes=sitting?-6:-8
      for(const u of [-3,3]){R(u-1,eyes,3,1,ink);R(u,eyes-1,1,1,ink)}
    }
    if(grooming){
-     const lick=wash<1.45
-     const wipe=lick?0:Math.max(0,sin((wash-1.45)*Math.PI*3))
-     const px=lick?1:3,py=-4-round(5*wipe)
+     const lick=wash<8
+     const wipe=[0,2,5,3,1][wash%5]
+     const px=lick?1:3,py=lick?-4:-4-wipe
      for(let j=-2;j>py;j--){
        const u=round(px+(4-px)*(j-py)/(-2-py))
        R(u-1,j,3,1,PAL.o);R(u,j,2,1,PAL.f)
      }
      R(px-1,py-1,3,3,PAL.o)
      R(px-1,py,3,1,white);R(px,py-1,1,2,white)
-     if(lick&&sin(wash*13)>0){
-       R(-1,-6,2,2,'#f04e7e');R(0,-5,1,1,'#ff9abb')
+     if(lick&&wash%2===0){
+       R(-1,-6,2,2,PAL.D);R(0,-5,1,1,PAL.p)
      }
    }
    if(running)R(Math.floor(t*8)%2?-3:1,-1,3,1,white)
