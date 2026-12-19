@@ -247,14 +247,14 @@ function flower(x,y,i){
  let c=[white,'#ff4c82','#ffe035','#ab71ff'][i%4]
  R(x-3,y-7,7,3,c);R(x-1,y-9,3,7,c);R(x-1,y-7,3,3,i%4===2?'#fd7951':'#ffbb31')
 }
-function sky(){
+function sky(elevation){
  let grad=g.createLinearGradient(0,0,0,Y)
  grad.addColorStop(0,'#46baff');grad.addColorStop(.74,'#aff6ff');grad.addColorStop(1,'#fff8cc')
  R(0,-160,W,H+160,grad)
  let cx=round(W*.48-cam*.27),cy=round(Y*.59),r=Math.min(80,round(W*.25))
  arch(cx,cy,r)
  cloud(cx-r+10,cy);cloud(cx+r-10,cy)
- for(let i=0;i<Math.ceil(W/100)+2;i++)cloud((i*113-cam*.16-t*2+11300)%(113*(Math.ceil(W/100)+2))-70,34+(i*43)%Math.max(20,Y-72)-round(lift(x)*.65),1)
+ for(let i=0;i<Math.ceil(W/100)+2;i++)cloud((i*113-cam*.16-t*2+11300)%(113*(Math.ceil(W/100)+2))-70,34+(i*43)%Math.max(20,Y-72)+round(lift(x)*.29)-elevation,1)
  for(let i=0;i<22;i++){
  let x=i*64-round(cam*.35)
  circ(x,Y,39+round(12*sin(i*7)),'#75d8c9')
@@ -414,13 +414,15 @@ function balloon(a,b){
  R(-16,-17,33,4,'#ffcf69');spr(HEART,0,-5)
  })
 }
-function girl(){
+function girl(elevation){
  let fly=x>=dock&&x<=landing
  const climb=climbing()
  let pose=climb?CLIMB:air>2||t<cheer?CHEER:x>446&&x<500?SIT:walking&&Math.floor(t*8)%2?WALK_B:WALK_A
- let b=-round(height(x)+air)
+ // Round the final on-screen offset once, keeping rider and basket together.
+ const flightY=-elevation-round(lift(x)*.06+air)
+ const b=fly?flightY:-round(height(x)+air)
  if(!fly&&!climb)R(x-12,-1,24,3,'#489b54')
- local(x,b-(walking||playing>=0?round(2*Math.abs(sin(t*9))):0),2,()=>{
+ local(x,b-(!fly&&(walking||playing>=0)?round(2*Math.abs(sin(t*9))):0),2,()=>{
  for(let j=0;j<pose.length;j++)for(let i=0;i<pose[j].length;i++)if(pose[j][i]!=='.'){
  let u=i-pose[0].length/2,z=j-pose.length
  R(u-1,z,3,1,ink);R(u,z-1,1,3,ink)
@@ -430,8 +432,8 @@ function girl(){
  },climb?(Math.floor((distance-ladder)/6)%2?1:-1):dir)
  const basket=clamp(x,dock,landing)
  if(basket>=cam-32&&basket<=cam+W+32){
-   const bounce=fly?air*clamp(Math.min(x-dock,landing-x)/10,0,1):0
-   balloon(basket,-lift(basket)-bounce)
+   const boarding=clamp(Math.min(x-dock,landing-x)/10,0,1)
+   balloon(basket,fly?flightY+round(air*(1-boarding)):0)
  }
  if(t<cheer)local(x+19,b-39,2,()=>spr(HEART,0,0))
 }
@@ -477,10 +479,10 @@ function step(dt){
  particles=particles.filter(p=>p.life>0)
 }
 function draw(){
- cam=round(Math.max(0,x-W*.32))
+ cam=Math.max(0,round(x)-round(W*.32))
  let elevation=round(lift(x)*.94)
  g.save();g.translate(0,elevation)
- sky()
+ sky(elevation)
  g.translate(-cam,Y)
  park()
  for(let i=0;i<28;i++){
@@ -497,7 +499,7 @@ function draw(){
  if(Math.abs(a-x)>14)note(a,i)
  }
  drawStars()
- girl()
+ girl(elevation)
  for(let p of particles)R(p.x,p.y,3,3,p.c)
  g.restore()
 }
