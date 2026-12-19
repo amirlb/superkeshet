@@ -83,6 +83,22 @@ const WALK_B=[...HEAD,...BODY,
 ".....SSSS...",
 ".....SSSS...",
 "....KKKKKK.."];
+const CLIMB=[
+"...hhhhh....",
+"..hHHHHHh...",
+".hHHHHHHHh..",
+".hHHHHHHHh..",
+".hHHHHHHHh.S",
+".hHHHHHHHh.S",
+".hHHHHHHHhS.",
+".ShHHHHHhD..",
+".SDhhhhhDD..",
+".SDDDDDDDD..",
+"..dDDDDDDd..",
+".dDDDDDDDDd.",
+"...SS..SS...",
+"...SS..KKK..",
+"..KKK......."]
 const CHEER=[
 "S....hhhhh...S",
 "S...hHHHHHh..S",
@@ -360,9 +376,15 @@ function collect(i){
 }
 let x=78,t=0,cam=0,dir=1,walking=false,air=0,v=0,cheer=0,particles=[],goal=null,finished=false
 const keys=new Map(),book=$('book')
-function lift(a){return 158*sin(Math.PI*clamp((a-1030)/460,0,1))**2}
+// Travel distance includes the vertical section of the ladder.
+const ladder=427, rise=42, dock=1030, landing=1490
+let distance=x
+function route(a){return a>ladder?a+rise:a}
+function climbing(){return distance>ladder&&distance<ladder+rise}
+function lift(a){return 158*sin(Math.PI*clamp((a-dock)/(landing-dock),0,1))**2}
 function height(a){
- if(a>=375&&a<=446)return 40*(a-375)/71
+ if(a===ladder)return clamp(distance-ladder,0,rise)
+ if(a>ladder&&a<=446)return rise
  if(a>446&&a<=500)return 128-chuteY(a)
  return lift(a)
 }
@@ -370,8 +392,8 @@ function burst(a,b,n){
  for(let i=0;i<n;i++)particles.push({x:a,y:b,vx:Math.random()*96-48,vy:-25-Math.random()*72,life:1+Math.random()*.6,c:colors[i%6]})
 }
 function jump(){
- if(air>0||v>0)return
- v=x>1030&&x<1490?68:147;tone(3);tone(6,.075)
+ if(air>0||v>0||climbing())return
+ v=x>=dock&&x<=landing?68:147;tone(3);tone(6,.075)
  burst(x,-height(x),6)
 }
 function balloon(a,b){
@@ -390,23 +412,24 @@ function balloon(a,b){
  })
 }
 function girl(){
- let fly=x>1030&&x<1490
- let pose=air>2||t<cheer?CHEER:x>446&&x<500?SIT:walking&&Math.floor(t*8)%2?WALK_B:WALK_A
+ let fly=x>=dock&&x<=landing
+ const climb=climbing()
+ let pose=climb?CLIMB:air>2||t<cheer?CHEER:x>446&&x<500?SIT:walking&&Math.floor(t*8)%2?WALK_B:WALK_A
  let b=-round(height(x)+air)
- if(!fly)R(x-12,-1,24,3,'#489b54')
+ if(!fly&&!climb)R(x-12,-1,24,3,'#489b54')
  local(x,b-(walking||playing>=0?round(2*Math.abs(sin(t*9))):0),2,()=>{
  for(let j=0;j<pose.length;j++)for(let i=0;i<pose[j].length;i++)if(pose[j][i]!=='.'){
  let u=i-pose[0].length/2,z=j-pose.length
  R(u-1,z,3,1,ink);R(u,z-1,1,3,ink)
  }
  spr(pose,0,0)
- let h=-pose.length
- R(-3,h-4,7,4,ink);R(-2,h-3,5,3,'#ffbd16')
- for(let i=-3;i<=3;i+=3){R(i-1,h-5,3,2,ink);R(i,h-5,1,3,'#fff171')}
- R(0,h-2,1,1,'#ff437a')
- if(pose!==SIT){R(-1,-5,4,1,'#ff93b5');R(1,-10,1,1,'#ff786c')}
- },dir)
- if(fly)balloon(x,b)
+ if(!climb&&pose!==SIT){R(-1,-5,4,1,'#ff93b5');R(1,-10,1,1,'#ff786c')}
+ },climb?(Math.floor((distance-ladder)/6)%2?1:-1):dir)
+ const basket=clamp(x,dock,landing)
+ if(basket>=cam-32&&basket<=cam+W+32){
+   const bounce=fly?air*clamp(Math.min(x-dock,landing-x)/10,0,1):0
+   balloon(basket,-lift(basket)-bounce)
+ }
  if(t<cheer)local(x+19,b-39,2,()=>spr(HEART,0,0))
 }
 function note(a,i){
@@ -425,15 +448,14 @@ function step(dt){
  t+=dt
  if(playing>=0&&audio.currentTime>until)stop()
  let move=[...keys.values()].at(-1)||0
- let old=x
- if(goal!=null){
- if(Math.abs(goal-x)<2){x=goal;goal=null}
- else move=Math.sign(goal-x)
- }
- walking=!!move
+ const old=x, previous=distance
+ const stride=dt*39
+ if(goal!=null)move=Math.sign(goal-distance)
  if(move)dir=move
- x=clamp(x+move*dt*39,34,end)
- if(x===old)walking=false
+ distance=clamp(distance+move*(goal==null?stride:Math.min(stride,Math.abs(goal-distance))),34,route(end))
+ if(distance===goal)goal=null
+ x=distance-clamp(distance-ladder,0,rise)
+ walking=distance!==previous
  if(air>0||v>0){
  v-=358*dt;air=Math.max(0,air+v*dt)
  if(!air)burst(x,-height(x),5)
@@ -494,8 +516,8 @@ function openBook(win=false){
  })
  book.showModal()
 }
-function restart(){release();stars.forEach(s=>s.got=false);x=78;air=v=cheer=0;dir=1;finished=false;stop();book.close()}
-book.onclose=()=>{if(finished){stars.forEach(s=>s.got=false);x=78;finished=false;dir=1;air=v=0}}
+function restart(){release();stars.forEach(s=>s.got=false);distance=x=78;air=v=cheer=0;dir=1;finished=false;stop();book.close()}
+book.onclose=()=>{if(finished){stars.forEach(s=>s.got=false);distance=x=78;finished=false;dir=1;air=v=0}}
 $('again').onclick=restart
 $('album').onclick=()=>openBook()
 $('closeBook').onclick=()=>book.close()
@@ -512,9 +534,9 @@ document.addEventListener('pointerdown',unlock,true)
 document.oncontextmenu=e=>e.preventDefault()
 for(let id of ['left','right','up']){
  const b=$(id)
- let startX
+ let startDistance
  b.onpointerdown=e=>{
- startX=x
+ startDistance=distance
  b.setPointerCapture(e.pointerId);b.classList.add('held')
  if(id==='up')jump()
  else{goal=null;keys.set(e.pointerId,id==='left'?-1:1)}
@@ -522,17 +544,18 @@ for(let id of ['left','right','up']){
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
  const direction=keys.get(e.pointerId)
  keys.delete(e.pointerId);b.classList.remove('held')
- if(direction&&e.type==='pointerup'&&!keys.size&&Math.abs(startX-x)<9)goal=clamp(startX+direction*16,34,end)
+ if(direction&&e.type==='pointerup'&&!keys.size&&Math.abs(startDistance-distance)<9)goal=clamp(startDistance+direction*16,34,route(end))
  }
 }
 cv.onpointerdown=e=>{
  let a=e.clientX*W/cv.clientWidth+cam,b=e.clientY*H/cv.clientHeight-Y-round(lift(x)*.94)
  const star=stars.find(s=>!s.got&&Math.abs(a-s.a)<14&&Math.abs(b+height(s.a)+s.h)<16)
  if(star){star.got=true;burst(star.a,b,16);tone(1+star.a%8);return}
+ if(Math.abs(a-ladder)<10&&b<-12){goal=ladder+rise;return}
  if(Math.abs(x-a)<21){jump();return}
  if(Math.abs(a-812)<28&&Math.abs(b+22)<32){burst(795,-35,20);tone(1);tone(5,.13)}
  let target=places.find(p=>Math.abs(a-p)<24)
- goal=target??clamp(a,34,end)
+ goal=route(target??clamp(a,34,end))
  if(b<-height(a)-51){burst(a,b,12);tone(1+Math.floor(Math.random()*8))}
 }
 onkeydown=e=>{
