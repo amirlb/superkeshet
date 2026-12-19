@@ -412,7 +412,7 @@ function height(a){
  if(a===ladder)return clamp(distance-ladder,0,rise)
  if(a>ladder&&a<=446)return rise
  if(a>446&&a<=500)return 128-chuteY(a)
- return lift(a)+rainbowHeight(a)
+ return lift(a)+rainbowHeight(a)+deckHeight(round(a))
 }
 function burst(a,b,n){
  for(let i=0;i<n;i++)particles.push({x:a,y:b,vx:Math.random()*96-48,vy:-25-Math.random()*72,life:1+Math.random()*.6,c:colors[i%6]})
@@ -610,7 +610,8 @@ function rainbowBridge(){
 }
 function companions(dt,old){
  const riding=x>=dock&&x<=landing
- const resting=!walking&&!air&&v<=0&&!riding&&!climbing()&&
+ const level=Math.abs(deckHeight(x)-deckHeight(x+(catX>x?18:-18)))<=3
+ const resting=level&&!walking&&!air&&v<=0&&!riding&&!climbing()&&
    (x<ladder-20||x>520)&&(x<bridge-20||x>bridge+span+20)
  still=resting?still+dt:0
  if(!resting){
@@ -638,7 +639,45 @@ function companions(dt,old){
  })
 }
 
-const bank=862,riverEnd=1005
+const bank=862,riverEnd=1006
+// The deck, feet and touch targets follow the same pixel staircase.
+function deckHeight(a){
+ const u=clamp((a-bank)/(riverEnd-bank),0,1)
+ return round(36*4*u*(1-u))
+}
+function footbridge(){
+ const edge='#61314a',wood='#b75835',light='#ffbe5d'
+ for(const a of [bank+12,riverEnd-12]){
+   const y=-deckHeight(a)
+   R(a-4,y,9,16-y,edge);R(a-2,y,5,14-y,wood)
+   R(a-6,13,13,3,edge);R(a-8,16,17,1,white)
+ }
+ // Loose rope between the posts on the far side.
+ for(let a=bank;a<riverEnd;a+=24){
+   const y=-deckHeight(a),next=-deckHeight(a+24)
+   for(let i=0;i<24;i++){
+     const u=i/24,b=y+(next-y)*u-17+4*sin(Math.PI*u)
+     R(a+i,b,1,4,edge);R(a+i,b+1,1,2,'#ffcf81')
+   }
+ }
+ for(let a=bank;a<=riverEnd;a+=24){
+   const y=-deckHeight(a)
+   R(a-3,y-22,7,24,edge);R(a-2,y-20,5,22,wood)
+   R(a-2,y-20,2,21,'#ef9550')
+   R(a-4,y-23,9,6,edge);R(a-3,y-22,7,3,light)
+   R(a-3,y-16,7,2,'#ffe99b')
+ }
+ for(let a=bank;a<=riverEnd;a++){
+   const y=-deckHeight(a),p=(a-bank)%9
+   R(a,y-1,1,13,edge)
+   R(a,y+7,1,2,wood)
+   if(!p)continue
+   R(a,y,1,6,p===1?'#a44938':'#df763a')
+   R(a,y,1,2,light)
+   if(p===4||p===5)R(a,y+3,1,2,edge)
+ }
+}
+
 const fish=[886,932,977].map(a=>({a,at:-2}))
 function splash(f){
  if(t-f.at<.85)return
@@ -648,29 +687,29 @@ function splash(f){
 function stream(){
  if(cam>riverEnd+15||cam+W<bank-15)return
  const width=riverEnd-bank
- R(bank,-14,width,H,'#2497d8')
- for(let j=-14;j<H-Y;j++){
-   const w=round(Math.min(1,(j+20)/30)*(width/2-9))
-   R(933-w,j,2*w+1,1,j<9?'#90f2f9':j<27?'#39d8ea':'#23b8e6')
+ R(bank,-26,width,H,'#89df80')
+ const mid=(bank+riverEnd)/2
+ for(let j=-26;j<H-Y;j++){
+   const u=clamp((j+26)/34,0,1)
+   const w=round(10+u*(width/2-10))
+   const center=mid+round(8*(1-u)*sin(j*.22))
+   R(center-w,j,2*w,1,j<-9?'#87e8ff':j<9?'#40d6ee':'#249ada')
+   R(center-w+3,j,w*2-6,1,j<-9?'#aff7ff':j<9?'#60e9f7':'#2fc4eb')
  }
- for(let i=0;i<49;i++){
+ for(let i=0;i<55;i++){
    const a=bank+3+(i*37+t*16)%125
-   R(a,12+(i*13)%Math.max(1,H-Y-13),4+i%9,1,i%3?'#8bf4fc':white)
+   R(a,2+(i*13)%Math.max(1,H-Y-3),4+i%9,1,i%3?'#8bf4fc':white)
  }
- for(let a=bank;a<riverEnd;a+=18){
-   for(const y of [13,22])R(a-4,y,10,1,'#b5f5ff')
-   R(a,-21,4,30,'#763d43');R(a+1,-21,2,26,'#d98144')
-   R(a-1,-23,6,4,'#ffd17a')
-   for(let j=0;j<18;j++)R(a+j,-18+3*sin(j*Math.PI/18),1,2,'#925344')
+ for(const a of [bank,riverEnd]){
+   for(let i=-1;i<=1;i++){
+     circ(a+i*6,5,5,'#65628b');circ(a+i*6,3,4,'#aba6d3')
+   }
  }
- R(bank,-1,width,9,'#753b46')
- for(let a=bank;a<riverEnd;a+=9){
-   R(a,-1,8,6,'#d37740');R(a,-1,8,2,'#ffce78');R(a+3,2,2,1,'#904135')
- }
+ footbridge()
  fish.forEach(({a,at},i)=>{
    const phase=clamp((t-at)/1.12,0,1)
    const h=sin(phase*Math.PI)
-   const b=23+sin(3*t+i)*3-h*61
+   const b=17+sin(3*t+i)*2-h*(deckHeight(a)-7)
    local(a+sin(t*2+i)*6,b,1,()=>{
      for(let k=0;k<5;k++)R(-11+k,-5+k,1,11-2*k,'#ff7444')
      circ(0,0,6,'#ff8144');R(-2,-5,3,11,'#fff5cb')
@@ -874,7 +913,7 @@ cv.onpointerdown=e=>{
    else if(!approach)greet()
    return
  }
- if(a>=bank&&a<riverEnd&&b>-8){
+ if(a>=bank&&a<riverEnd&&b>10-deckHeight(a)){
    splash(fish.reduce((p,q)=>Math.abs(a-p.a)<Math.abs(a-q.a)?p:q))
    return
  }
